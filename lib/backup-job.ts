@@ -1,20 +1,23 @@
 import 'server-only'
 
-import { copyIsSafe, backupFileName, KEEP_ORIGINAL_DAYS, removalCutoff } from '@/lib/backup-rules'
-import { deleteBackup, driveBackupConfigured, inspectBackup, md5, uploadBackup } from '@/lib/drive-backup'
+import { copyIsSafe, KEEP_ORIGINAL_DAYS, planRenames, removalCutoff, type NamedNote } from '@/lib/backup-rules'
+import { deleteBackup, driveBackupConfigured, inspectBackup, listFolderFiles, md5, renameBackup, uploadBackup } from '@/lib/drive-backup'
 import { publicFileUrl, STORAGE_BUCKET } from '@/lib/env'
+import { downloadName } from '@/lib/format'
 import { adminConfigured, supabaseAdmin } from '@/lib/supabase/admin'
 
 export interface BackupReport {
   configured: boolean
   backedUp: number
   removed: number
+  /** Drive copies given their download name. */
+  renamed: number
   failed: number
   stoppedEarly: boolean
   errors: string[]
 }
 
-type PendingRow = { id: string; storage_path: string; mime: string; size_bytes: number }
+type PendingRow = { id: string; name: string; storage_path: string; mime: string; size_bytes: number }
 type DueRow = { id: string; storage_path: string; size_bytes: number; backup_drive_id: string }
 
 const short = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300)
@@ -28,11 +31,12 @@ export function backupReady() {
  *   1. Originals whose Drive copy is old enough (KEEP_ORIGINAL_DAYS) and still intact are removed from Storage.
  *   2. New uploads are copied to Drive, checked (size and checksum) and recorded. With KEEP_ORIGINAL_DAYS = 0
  *      the original is removed right away, as soon as the Drive copy has been verified.
+ *   3. Drive files whose name is not the download name (older copies, renamed notes) are renamed.
  * It stops when the time budget is used up; the next run picks up where this one left off.
  * An original is only ever removed after the Drive copy has been looked at again just beforehand.
  */
 export async function runBackup(budgetMs = 45_000): Promise<BackupReport> {
-  const report: BackupReport = { configured: backupReady(), backedUp: 0, removed: 0, failed: 0, stoppedEarly: false, errors: [] }
+  const report: BackupReport = { configured: backupReady(), backedUp: 0, removed: 0, renamed: 0, failed: 0, stoppedEarly: false, errors: [] }
   if (!report.configured) return report
   const deadline = Date.now() + budgetMs
   const db = supabaseAdmin()
@@ -73,7 +77,7 @@ export async function runBackup(budgetMs = 45_000): Promise<BackupReport> {
   if (!report.stoppedEarly) {
     const { data: pending } = await db
       .from('files')
-      .select('id, storage_path, mime, size_bytes')
+      .select('id, name, storage_path, mime, size_bytes')
       .is('backup_drive_id', null)
       .is('drive_id', null)
       .not('storage_path', 'is', null)
@@ -90,7 +94,7 @@ export async function runBackup(budgetMs = 45_000): Promise<BackupReport> {
         if (!res.ok) throw new Error(`download failed (${res.status})`)
         const bytes = new Uint8Array(await res.arrayBuffer())
         if (bytes.length !== f.size_bytes) throw new Error(`size mismatch: stored ${bytes.length}, expected ${f.size_bytes}`)
-        const copy = await uploadBackup({ name: backupFileName(f.id, f.storage_path), mime: f.mime, bytes })
+        const copy = await uploadBackup({ name: downloadName(f.name, f.mime, f.storage_path), mime: f.mime, bytes })
         uploaded = copy.id
         if (copy.size !== bytes.length || copy.md5 !== md5(bytes)) throw new Error('Drive copy does not match the original')
         const { data: written } = await db
@@ -122,6 +126,39 @@ export async function runBackup(budgetMs = 45_000): Promise<BackupReport> {
         if (uploaded && !recorded) await deleteBackup(uploaded).catch(() => undefined)
         await db.from('files').update({ backup_error: short(e) }).eq('id', f.id)
       }
+    }
+  }
+  // ---- 3. give Drive files their download names
+  if (!report.stoppedEarly) {
+    try {
+      const notes: NamedNote[] = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await db
+          .from('files')
+          .select('name, mime, backup_drive_id, drive_id')
+          .or('backup_drive_id.not.is.null,drive_id.not.is.null')
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, from + 999)
+        if (error) throw new Error(error.message)
+        notes.push(...((data ?? []) as NamedNote[]))
+        if (!data || data.length < 1000) break
+      }
+      for (const r of planRenames(await listFolderFiles(), notes)) {
+        if (Date.now() > deadline) {
+          report.stoppedEarly = true
+          break
+        }
+        try {
+          await renameBackup(r.id, r.name)
+          report.renamed += 1
+        } catch (e) {
+          report.failed += 1
+          report.errors.push(`rename ${r.id}: ${short(e)}`)
+        }
+      }
+    } catch (e) {
+      report.errors.push(`renaming: ${short(e)}`)
     }
   }
   report.errors = report.errors.slice(0, 5)

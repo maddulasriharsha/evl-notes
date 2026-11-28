@@ -1,6 +1,7 @@
 'use client'
 
 import { PDFDocument } from 'pdf-lib'
+import { downloadName } from '@/lib/format'
 import { toJpeg } from '@/lib/photos-to-pdf'
 
 export interface MergeSource {
@@ -61,6 +62,5 @@ export async function mergeToPdf(
   onProgress?.(sources.length, sources.length)
   if (pages === 0) throw new Error('None of the files could be joined.')
   const bytes = await out.save()
-  const safe = title.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) || 'Notes'
-  return { file: new File([bytes as BlobPart], `${safe}.pdf`, { type: 'application/pdf' }), pages, skipped }
+  return { file: new File([bytes as BlobPart], downloadName(title, 'application/pdf'), { type: 'application/pdf' }), pages, skipped }
 }

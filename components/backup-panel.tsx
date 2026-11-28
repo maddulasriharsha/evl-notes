@@ -17,6 +17,7 @@ interface Report {
   backedUp: number
   removed: number
   failed: number
+  renamed?: number
   stoppedEarly: boolean
   errors: string[]
 }
@@ -152,7 +153,7 @@ export function BackupPanel({ service, drive, cron, columns, status }: BackupPan
         {report && (
           <div className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-sm">
             <p>
-              Copied {report.backedUp}, removed {report.removed} original{report.removed === 1 ? '' : 's'}, {report.failed} failed.
+              Copied {report.backedUp}, removed {report.removed} original{report.removed === 1 ? '' : 's'}, renamed {report.renamed ?? 0}, {report.failed} failed.
               {report.stoppedEarly && ' More are waiting, so run it again.'}
             </p>
             {report.errors.map((e, i) => (

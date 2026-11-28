@@ -156,6 +156,33 @@ export async function deleteBackup(id: string): Promise<void> {
   if (res.status !== 404) await ok(res, 'delete')
 }
 
+/** Every file in the site's Drive folder, with its current name. */
+export async function listFolderFiles(): Promise<{ id: string; name: string }[]> {
+  const folder = await ensureFolder()
+  const q = encodeURIComponent(`'${folder}' in parents and trashed=false`)
+  const all: { id: string; name: string }[] = []
+  let page = ''
+  do {
+    const res = await ok(await call(`${API}/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${page}`), 'list')
+    const json = (await res.json()) as { nextPageToken?: string; files?: { id: string; name: string }[] }
+    all.push(...(json.files ?? []))
+    page = json.nextPageToken ? `&pageToken=${encodeURIComponent(json.nextPageToken)}` : ''
+  } while (page)
+  return all
+}
+
+/** Changes only the name: the file's id, contents and sharing stay as they are. */
+export async function renameBackup(id: string, name: string): Promise<void> {
+  await ok(
+    await call(`${API}/files/${encodeURIComponent(id)}?fields=id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    }),
+    'rename',
+  )
+}
+
 /** Files this app created whose name starts with the prefix, newest first. */
 export async function listBackups(prefix: string): Promise<{ id: string; name: string; createdTime: string }[]> {
   const folder = await ensureFolder()

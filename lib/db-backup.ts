@@ -67,7 +67,7 @@ export async function runDatabaseBackup(): Promise<DatabaseBackupReport> {
     // One export per day: replace today's if the job runs twice.
     for (const f of existing.filter((f) => f.name === name)) await deleteBackup(f.id).catch(() => undefined)
     await uploadBackup({ name, mime: 'application/json', bytes, shared: false })
-    const after = (await listBackups(PREFIX)).sort((a, b) => b.createdTime.localeCompare(a.createdTime))
+    const after = (await listBackups(PREFIX)).filter((f) => f.name.startsWith(PREFIX) && f.name.endsWith('.json')).sort((a, b) => b.createdTime.localeCompare(a.createdTime))
     let pruned = 0
     for (const old of after.slice(KEEP)) {
       await deleteBackup(old.id).catch(() => undefined)

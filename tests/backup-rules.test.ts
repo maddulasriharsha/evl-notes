@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backupFileName, copyIsSafe, isDueForRemoval, removalCutoff } from '@/lib/backup-rules'
+import { copyIsSafe, isDueForRemoval, planRenames, removalCutoff } from '@/lib/backup-rules'
 
 const now = new Date('2026-10-20T12:00:00Z')
 
@@ -28,8 +28,24 @@ describe('copyIsSafe', () => {
   })
 })
 
-describe('backupFileName', () => {
-  it('keeps the id so every copy is unique', () => {
-    expect(backupFileName('abc', 'u1/c1/abc/Unit-2-notes.pdf')).toBe('abc-Unit-2-notes.pdf')
+describe('planRenames', () => {
+  const note = (name: string, backup: string | null, drive: string | null = null) => ({ name, mime: 'application/pdf', backup_drive_id: backup, drive_id: drive })
+
+  it('names the site’s Drive files after their notes and leaves other files alone', () => {
+    const files = [
+      { id: 'a', name: '1234-Unit-2-notes.pdf' },
+      { id: 'b', name: 'ab12cd34-slides.pptx' },
+      { id: 'db', name: 'vjnotes-database-2026-11-28.json' },
+    ]
+    expect(planRenames(files, [note('Unit 2', 'a'), note('Slides', null, 'b'), note('Elsewhere', null, 'not-ours')])).toEqual([
+      { id: 'a', name: 'Unit 2 - vj-notes.me.pdf' },
+      { id: 'b', name: 'Slides - vj-notes.me.pptx' },
+    ])
+  })
+
+  it('does nothing once the name is right, and a later link cannot rename the file', () => {
+    const files = [{ id: 'a', name: 'Unit 2 - vj-notes.me.pdf' }]
+    expect(planRenames(files, [note('Someone else’s title', null, 'a'), note('Unit 2', 'a')])).toEqual([])
+    expect(planRenames(files, [note('Unit 2', null, 'a'), note('Copied link', null, 'a')])).toEqual([])
   })
 })

@@ -33,9 +33,12 @@ const MIME_EXT: Record<string, string> = {
   'image/gif': 'gif',
 }
 
+/** Added to every downloaded file's name, so a forwarded file still says where it came from. */
+export const FILE_NAME_TAG = ' - vj-notes.me'
+
 /**
- * The name a downloaded file is saved under: the note's title, made safe for a file system, and ending
- * in the file's real extension (taken from where it is stored, else from its type) so the computer
+ * The name a downloaded file is saved under: the note's title, made safe for a file system, then the
+ * site's address, ending in the file's real extension (taken from where it is stored, else from its type) so the computer
  * knows what program opens it. A title like "DLD · General · Dld1" would otherwise save with no ending.
  */
 export function downloadName(title: string, mime: string, storagePath?: string | null): string {
@@ -48,6 +51,9 @@ export function downloadName(title: string, mime: string, storagePath?: string |
       .replace(/\s*[·•]\s*/g, ' - ')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 120) || 'note'
-  return ext ? `${base}.${ext}` : base
+      // A title that already carries the address must not get it twice.
+      .replace(/( - vj-notes\.me)+$/i, '')
+      .slice(0, 106)
+      .trim() || 'note'
+  return ext ? `${base}${FILE_NAME_TAG}.${ext}` : `${base}${FILE_NAME_TAG}`
 }

@@ -3,6 +3,7 @@
 import { headers } from 'next/headers'
 import { driveBackupConfigured, publishUpload, startResumableUpload } from '@/lib/drive-backup'
 import { parseDriveLink, type DriveLinkKind } from '@/lib/drive-link'
+import { downloadName } from '@/lib/format'
 import { currentUser } from '@/lib/supabase/server'
 import { DIRECT_MIMES, MAX_BYTES, uploadProblem } from '@/lib/upload-rules'
 
@@ -26,7 +27,7 @@ export async function startDriveUpload(input: { name: string; mime: string; size
   const h = await headers()
   const origin = h.get('origin') ?? `https://${h.get('host')}`
   try {
-    return { ok: true, url: await startResumableUpload({ name: `${user.id.slice(0, 8)}-${name}`, mime, size, origin }) }
+    return { ok: true, url: await startResumableUpload({ name: downloadName(name, mime, name), mime, size, origin }) }
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : 'Could not start the upload' }
   }

@@ -1,3 +1,5 @@
+import { downloadName } from '@/lib/format'
+
 /** Days a verified Drive copy must exist before the Storage original may be removed (0 = right after the copy is verified). */
 export const KEEP_ORIGINAL_DAYS = 0
 
@@ -14,10 +16,30 @@ export function removalCutoff(now: Date = new Date(), days = KEEP_ORIGINAL_DAYS)
   return new Date(now.getTime() - days * DAY).toISOString()
 }
 
-/** A Drive file name that is unique per note and still readable when browsing the backup folder. */
-export function backupFileName(id: string, storagePath: string): string {
-  const base = storagePath.split('/').pop() || 'file'
-  return `${id}-${base}`.slice(0, 180)
+export interface NamedNote {
+  name: string
+  mime: string
+  backup_drive_id: string | null
+  drive_id: string | null
+}
+
+/**
+ * Which of the site's own Drive files need a new name, because a Drive download is saved under the
+ * file's name in Drive. Only files listed from the site's folder are considered, so pasted links to
+ * other people's files are never touched. `notes` must be oldest first: when several notes point at
+ * one file, the note it is the backup of wins, else the first one that linked it.
+ */
+export function planRenames(files: { id: string; name: string }[], notes: NamedNote[]): { id: string; name: string }[] {
+  const owner = new Map<string, NamedNote>()
+  for (const n of notes) if (n.backup_drive_id && !owner.has(n.backup_drive_id)) owner.set(n.backup_drive_id, n)
+  for (const n of notes) if (n.drive_id && !owner.has(n.drive_id)) owner.set(n.drive_id, n)
+  return files.flatMap((f) => {
+    const note = owner.get(f.id)
+    if (!note) return []
+    // The file's current name is the best guide to its real ending (.pdf, .docx, …).
+    const name = downloadName(note.name, note.mime, f.name)
+    return name === f.name ? [] : [{ id: f.id, name }]
+  })
 }
 
 /**
