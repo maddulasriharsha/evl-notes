@@ -21,22 +21,15 @@ export function shareCard({ kicker, title, subtitle }: { kicker: string; title: 
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-          <div
-            style={{
-              width: 64,
-              height: 64,
-              borderRadius: 16,
-              background: '#ffffff',
-              color: '#050505',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 40,
-              fontWeight: 800,
-            }}
-          >
-            V
-          </div>
+          {/* The site's own logo, the same drawing as app/icon.svg. */}
+          <svg width="72" height="72" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="16" fill="#000" stroke="#ffffff" strokeOpacity="0.4" strokeWidth="1.5" />
+            <g fill="#ffffff" transform="translate(4 4) scale(0.875)">
+              <path d="M26 28Q29 43 41 46Q29 49 26 63Q23 49 9 46Q23 43 26 28Z" />
+              <path d="M30 42C42 38 51 30 62 12C52 33 41 45 28 52Z" />
+              <path d="M5 10C11 24 17 35 25 44L22 48C15 38 8 25 5 10Z" />
+            </g>
+          </svg>
           <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: 2 }}>VJNOTES</div>
           <div style={{ marginLeft: 12, fontSize: 24, color: '#a1a1aa', border: '2px solid #3f3f46', borderRadius: 999, padding: '4px 18px' }}>
             VNR VJIET
