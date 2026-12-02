@@ -61,11 +61,11 @@ describe('curriculum', () => {
     expect(theory.length).toBeGreaterThan(100)
   })
 
-  it('covers every R25 branch with semesters 1 to 4 (Bio-Tech has the first year so far)', () => {
+  it('covers every R25 branch with semesters 1 to 4', () => {
     expect(branches.length).toBeGreaterThanOrEqual(17)
     for (const b of branches) {
       const sems = b.semesters.map((s) => s.sem)
-      expect(sems, b.id).toEqual(b.id === 'biotech' ? [1, 2] : [1, 2, 3, 4])
+      expect(sems, b.id).toEqual([1, 2, 3, 4])
     }
   })
 
