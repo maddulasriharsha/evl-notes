@@ -16,6 +16,8 @@ import { combineHashes, fileHash } from '@/lib/hash'
 import { autoFileName } from '@/lib/organise'
 import { formatBytes, plural } from '@/lib/format'
 import { CameraCapture, cameraSupported } from '@/components/camera-capture'
+import { useViewer } from '@/components/file-tools'
+import { TextbookAdmin } from '@/components/textbook-admin'
 import { DRIVE_KIND_LABEL, parseDriveLink, type DriveLinkKind } from '@/lib/drive-link'
 import { photosToPdf } from '@/lib/photos-to-pdf'
 import { addDriveLink, checkFile, ensureCollection, findDriveDuplicate, findDuplicates, MAX_FILES, nextPosition, uploadOne, type DuplicateOf, type Stage } from '@/lib/upload'
@@ -103,6 +105,9 @@ export function Uploader({
   const initial = initialSubject ? findSubject(initialSubject) : undefined
   const [branchId, setBranchId] = useState<string>(initial?.branch?.id ?? branches[0]?.id ?? '')
   const [sem, setSem] = useState<number>(initial?.semester.sem ?? branches[0]?.semesters[0]?.sem ?? 1)
+  const [bookForm, setBookForm] = useState(false)
+  const viewerRole = useViewer()?.role
+  const canListBooks = viewerRole === 'moderator' || viewerRole === 'admin'
   const [subject, setSubject] = useState<string | undefined>(initial?.subject.code)
   const [unit, setUnit] = useState<number | undefined>(
     initial && initialUnit !== undefined && sectionsOf(initial.subject).includes(initialUnit) ? initialUnit : undefined,
@@ -587,6 +592,19 @@ export function Uploader({
                   </button>
                 )
               })}
+              {/* Staff only (the form hides itself for everyone else): a textbook is listed with a link, not hosted. */}
+              {canListBooks && (
+                <button
+                  type="button"
+                  disabled={running}
+                  onClick={() => setBookForm((v) => !v)}
+                  className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${bookForm ? 'border-accent bg-accent-soft' : 'border-line hover:border-line-strong'}`}
+                >
+                  <span className="w-16 shrink-0 text-xs font-semibold tracking-wide text-ink-3 uppercase">Books</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">Textbook or reference book (listed on the Textbooks page)</span>
+                </button>
+              )}
+              {canListBooks && bookForm && <TextbookAdmin key={chosen.subject.code} subject={chosen.subject.code} startOpen onDone={() => setBookForm(false)} />}
             </div>
           </div>
         )}

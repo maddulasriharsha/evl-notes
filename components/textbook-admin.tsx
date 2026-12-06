@@ -41,10 +41,10 @@ export function TextbookRemove({ id, subject, title }: { id: string; subject: st
 }
 
 /** Staff only: a small form to add a book to this subject. */
-export function TextbookAdmin({ subject }: { subject: string }) {
+export function TextbookAdmin({ subject, startOpen = false, onDone }: { subject: string; startOpen?: boolean; onDone?: () => void }) {
   const viewer = useViewer()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [busy, setBusy] = useState(false)
   if (!isStaff(viewer?.role)) return null
 
@@ -70,6 +70,7 @@ export function TextbookAdmin({ subject }: { subject: string }) {
     setBusy(false)
     setOpen(false)
     router.refresh()
+    onDone?.()
   }
 
   const input = 'h-10 w-full rounded-xl border border-line bg-bg px-3 text-sm'
@@ -93,7 +94,14 @@ export function TextbookAdmin({ subject }: { subject: string }) {
             <button disabled={busy} className="btn-primary h-10 rounded-xl px-4 text-sm font-semibold disabled:opacity-50">
               {busy ? 'Adding…' : 'Add'}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-xl border border-line px-4 text-sm font-medium">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                onDone?.()
+              }}
+              className="h-10 rounded-xl border border-line px-4 text-sm font-medium"
+            >
               Cancel
             </button>
           </div>
