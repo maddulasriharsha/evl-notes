@@ -513,6 +513,18 @@ describe('requests, follows and announcements', () => {
     await as(ADMIN, `update public.announcements set active = false`)
     expect((await as(null, `select message from public.announcements where active`)).rows).toHaveLength(0)
   })
+
+  it('allows a long message only for pop-up announcements, and only staff can post them', async () => {
+    const long = 'a'.repeat(800)
+    await fails(B, `insert into public.announcements (message, title, popup, created_by) values ($2, 'Hi', true, $1)`, [B, long])
+    await as(ADMIN, `insert into public.announcements (message, title, popup, created_by) values ($2, 'Back online', true, $1)`, [ADMIN, long])
+    // the same long text is refused for a one-line bar announcement
+    await fails(ADMIN, `insert into public.announcements (message, created_by) values ($2, $1)`, [ADMIN, long])
+    await fails(ADMIN, `insert into public.announcements (message, title, popup, created_by) values ($2, 'x', true, $1)`, [ADMIN, 'a'.repeat(1501)])
+    const shown = await as(null, `select title from public.announcements where active and popup`)
+    expect(shown.rows).toHaveLength(1)
+    await as(ADMIN, `update public.announcements set active = false`)
+  })
 })
 
 describe('visitor counter', () => {

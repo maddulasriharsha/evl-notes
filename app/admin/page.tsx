@@ -611,14 +611,20 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   if (tab === 'announcements') {
     const { data, error } = await supabase
       .from('announcements')
-      .select('id, message, link, active, created_at')
+      .select('id, message, link, active, created_at, popup, title')
       .order('created_at', { ascending: false })
       .limit(30)
-    body = error ? (
-      <p className="text-danger">{error.message}. Has the requests / announcements SQL been run?</p>
-    ) : (
-      <AnnouncementManager userId={me.user.id} items={(data ?? []) as AnnouncementRow[]} />
-    )
+    if (error) {
+      // The pop-up columns may not exist yet: fall back to the one-line fields so the tab still works.
+      const old = await supabase.from('announcements').select('id, message, link, active, created_at').order('created_at', { ascending: false }).limit(30)
+      body = old.error ? (
+        <p className="text-danger">{old.error.message}. Has the requests / announcements SQL been run?</p>
+      ) : (
+        <AnnouncementManager userId={me.user.id} popupReady={false} items={(old.data ?? []) as AnnouncementRow[]} />
+      )
+    } else {
+      body = <AnnouncementManager userId={me.user.id} popupReady items={(data ?? []) as AnnouncementRow[]} />
+    }
   }
 
   if (tab === 'shelves') {

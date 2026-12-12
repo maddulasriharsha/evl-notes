@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 import { Inter, Syne } from 'next/font/google'
-import { Analytics } from '@vercel/analytics/next'
-import { SpeedInsights } from '@vercel/speed-insights/next'
 import { AnnouncementBar } from '@/components/announcement-bar'
+import { SiteNotice } from '@/components/site-notice'
 import { HistoryTracker } from '@/components/study-history'
 import { CommandPalette } from '@/components/command-palette'
 import { FxLayer } from '@/components/fx-layer'
@@ -60,6 +59,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* In the layout, so the sky stays put (no restart) when moving between pages. */}
         <StarField />
         <AnnouncementBar />
+        <SiteNotice />
         <ReplyNotice />
         <SiteHeader />
         <main id="content" className="flex-1">{children}</main>
@@ -74,8 +74,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <VisitBeacon />
         <StreakCheckIn />
         <HistoryTracker />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   )

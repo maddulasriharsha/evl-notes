@@ -41,7 +41,10 @@ export function AnnouncementBar() {
     if (!supabaseConfigured) return
     let live = true
     // A plain request: everyone sees this bar, and it should not cost them the Supabase script.
-    publicRest<Announcement[]>(`announcements?select=id,message,link&active=eq.true&order=created_at.desc&limit=${MAX}`)
+    const base = `announcements?select=id,message,link&active=eq.true&order=created_at.desc&limit=${MAX}`
+    // Pop-up announcements have their own box; before the database change there is no such column.
+    publicRest<Announcement[]>(`${base}&popup=eq.false`)
+      .catch(() => publicRest<Announcement[]>(base))
       .then((data) => {
         if (!live || !Array.isArray(data)) return
         const gone = new Set(dismissed())
